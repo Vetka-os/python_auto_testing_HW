@@ -1,13 +1,19 @@
 import faker
+import pytest
 from ProjectApi import Projects
 
 # Вставьте в переменные ваши реальные данные для корректной работы тестов.
-login = "vorobyshek9222@gmail.com"
-password = "U15432iola!"
+login = ""
+password = ""
 base_url = "https://ru.yougile.com/api-v2"
 
-project = Projects(login, password, base_url)
 fake = faker.Faker()
+
+
+@pytest.fixture(scope="session")
+def project():
+    # Авторизация выполняется здесь, а не при импорте файла
+    return Projects(login, password, base_url)
 
 
 # Генерация уникального названия
@@ -15,7 +21,7 @@ def make_unique_title():
     return f"{fake.catch_phrase()} {fake.uuid4()[:8]}"
 
 
-def test_create_project_positive():
+def test_create_project_positive(project):
     title_project = make_unique_title()
     resp = project.create_project(title_project)
 
@@ -31,15 +37,16 @@ def test_create_project_positive():
     assert get_resp.json()["title"] == title_project
 
 
-def test_create_project_negative():
+def test_create_project_negative(project):
     # Передаём пустое название — обязательное поле title не заполнено
     resp = project.create_project("")
 
-    assert resp.status_code == 400, \
+    assert resp.status_code == 400, (
         f"Ожидалась ошибка 400, получено {resp.status_code}: {resp.text}"
+    )
 
 
-def test_update_project_positive():
+def test_update_project_positive(project):
     # Сначала создаём проект
     title_project = make_unique_title()
     create_resp = project.create_project(title_project)
@@ -58,19 +65,20 @@ def test_update_project_positive():
     assert get_resp.json()["title"] == new_title_project
 
 
-def test_update_project_negative():
+def test_update_project_negative(project):
     # Несуществующий ID проекта
     incorrect_id = fake.uuid4()
-
     new_title_project = make_unique_title()
+
     resp = project.update_project(incorrect_id, new_title_project)
 
     # По документации для PUT /projects/{id}: 200, 404, 503
-    assert resp.status_code == 404, \
+    assert resp.status_code == 404, (
         f"Ожидалась ошибка 404, получено {resp.status_code}: {resp.text}"
+    )
 
 
-def test_get_by_id_positive():
+def test_get_by_id_positive(project):
     # Создаём проект, чтобы было что получать
     title_project = make_unique_title()
     create_resp = project.create_project(title_project)
@@ -85,11 +93,12 @@ def test_get_by_id_positive():
     assert body["title"] == title_project
 
 
-def test_get_by_id_negative():
+def test_get_by_id_negative(project):
     # Несуществующий ID
     incorrect_id = fake.uuid4()
 
     resp = project.get_project_by_id(incorrect_id)
 
-    assert resp.status_code == 404, \
+    assert resp.status_code == 404, (
         f"Ожидалась ошибка 404, получено {resp.status_code}: {resp.text}"
+    )
