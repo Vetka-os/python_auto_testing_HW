@@ -45,7 +45,19 @@ class Projects:
             "password": self.password,
             "companyId": self.company_id,
         }
+
+        # Сначала пробуем взять уже существующий неудалённый ключ
+        resp_existing = requests.post(f"{self.url}/auth/keys/get", json=body)
+        if resp_existing.status_code == 200:
+            for item in resp_existing.json():
+                if not item.get("deleted") and item.get("companyId") == self.company_id:
+                    return item["key"]
+
+        # Если существующего нет — создаём новый
         resp = requests.post(f"{self.url}/auth/keys", json=body)
+        if resp.status_code != 201 or "key" not in resp.json():
+            raise RuntimeError(f"Не удалось получить ключ: {resp.status_code} {resp.text}")
+
         return resp.json()["key"]
 
     # Получаем проект по id
